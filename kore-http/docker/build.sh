@@ -2,7 +2,7 @@
 
 DOCKER_USERNAME="koreadmin"
 DOCKER_REPO="kore-node"
-TAG_ARRAY=("0.8.5-sqlite-prometheus") # "0.8.4-rocksdb-prometheus"
+TAG_ARRAY=("0.8.8-sqlite-prometheus") # "0.8.4-rocksdb-prometheus"
 DOCKERFILE_ARRAY=("./kore/kore-http/docker/Dockerfile.sqlite") # "./kore/kore-http/docker/Dockerfile.rocksdb"
 FEATURES_ARRAY=("ext-sqlite sqlite prometheus") # "ext-sqlite rocksdb prometheus"
 

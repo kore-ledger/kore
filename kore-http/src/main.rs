@@ -48,6 +48,7 @@ compile_error!("You must enable 'sqlite' or 'rocksdb'.");
 #[cfg(not(feature = "ext-sqlite"))]
 compile_error!("You must enable 'ext-sqlite'.");
 
+
 #[derive(Clone)]
 struct Ports {
     http: String,
@@ -58,8 +59,8 @@ const TARGET_HTTP: &str = "KoreHttp";
 
 #[tokio::main]
 async fn main() {
+    dotenvy::dotenv().ok();
     let args = Args::parse();
-
     let mut password = args.password;
     if password.is_empty() {
         password = build_password();

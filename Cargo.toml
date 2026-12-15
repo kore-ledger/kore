@@ -13,7 +13,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.8.5"
+version = "0.8.8"
 edition = "2024"
 authors = ["Kore Ledger, SL <info@kore-ledger.net>"]
 description = "Kore Ledger base library"
@@ -25,13 +25,13 @@ keywords = ["traceability", "distributed-ledger", "kore", "sustainability"]
 rust-version = "1.90.0"
 
 [workspace.dependencies]
-async-trait = "0.1.88"
+async-trait = "0.1.92"
 bs58 = "0.5"
-base64 = "0.22"
+base64 = "0.23"
 bincode = { version = "2.0.1", features = ["serde"] }
-blake2 = "0.10"
-blake3 = "1.8.2"
-borsh = { version = "1.5.7", features = ["std", "derive"] }
+blake2 = "0.11"
+blake3 = "1.8.9"
+borsh = { version = "1.9.0", features = ["std", "derive"] }
 ed25519-dalek = { version = "2", features = ["alloc", "pkcs8"] }
 either = "1.15.0"
 fnv = "1.0"

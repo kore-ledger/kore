@@ -344,10 +344,11 @@ impl NetworkBehaviour for Behaviour {
             match ev {
                 ToSwarm::GenerateEvent(ev) => {
                     match ev {
-                        KademliaEvent::RoutablePeer { peer, address } => {
+                        /*KademliaEvent::RoutablePeer { peer, address } => {
                             self.add_self_reported_address(&peer, &address);
-                        }
+                        }*/
                         KademliaEvent::ModeChanged { .. }
+                        | KademliaEvent::RoutablePeer { .. }
                         | KademliaEvent::InboundRequest { .. }
                         | KademliaEvent::UnroutablePeer { .. }
                         | KademliaEvent::PendingRoutablePeer { .. }
@@ -421,6 +422,7 @@ impl NetworkBehaviour for Behaviour {
                                             if let Ok(peer_id) =
                                                 PeerId::from_bytes(&key)
                                             {
+                                                error!(TARGET_BEHAVIOUR, "Get closest peer error for peer {}", peer_id);
                                                 return Poll::Ready(
                                                     ToSwarm::GenerateEvent(
                                                         Event::ClosestPeer {

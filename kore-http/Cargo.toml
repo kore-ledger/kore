@@ -12,6 +12,7 @@ keywords.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+dotenvy = { version = "0.15" }
 kore-bridge = { path = "../kore-bridge" , default-features = false }
 
 tokio = {  workspace = true }

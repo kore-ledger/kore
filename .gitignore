@@ -24,3 +24,7 @@ coverage
 keys
 db
 contracts
+
+# ./persist
+persist
+.env
