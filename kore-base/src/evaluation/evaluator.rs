@@ -295,6 +295,10 @@ impl Evaluator {
                 ))
             })?;
 
+            // issue#62: Cambiar esta para para descargar los contratos, y actualizar la variable
+            // global CONTRACTS con los nuevos contratos
+
+            
             // TODO SI falla eliminar los new_compilers y borrar de CONTRACTS.
             let _new_compilers = match Evaluator::create_compilers(
                 ctx,

@@ -339,6 +339,7 @@ impl Subject {
         Ok(())
     }
 
+    // issue#62
     async fn build_childs_governance(
         &self,
         ctx: &mut ActorContext<Subject>,
@@ -392,6 +393,7 @@ impl Subject {
         }
 
         let schemas = gov.schemas(ProtocolTypes::Evaluation, &our_key);
+        // issue#62
         Self::up_compilers_schemas(ctx, schemas, self.subject_id.clone())
             .await?;
 
@@ -751,6 +753,7 @@ impl Subject {
         Ok(())
     }
 
+    // issue#62
     async fn up_compilers_schemas(
         ctx: &mut ActorContext<Subject>,
         schemas: BTreeMap<String, Schema>,
@@ -765,6 +768,7 @@ impl Subject {
         for (id, schema) in schemas {
             let actor_name = format!("{}_compiler", id);
 
+            // issue#62: Sustituir por cargar el binario de los contratos en la variable global CONTRACTS.
             let compiler =
                 if let Some(compiler) = ctx.get_child(&actor_name).await {
                     compiler
@@ -845,6 +849,7 @@ impl Subject {
         Ok(())
     }
 
+    // issue#62
     async fn compile_schemas(
         ctx: &mut ActorContext<Subject>,
         schemas: HashMap<String, Schema>,
@@ -1879,6 +1884,7 @@ impl Subject {
                     let new_schemas_eval =
                         new_gov.schemas(ProtocolTypes::Evaluation, &our_key);
 
+                    // issue#62 Ahora se trata de borrar los contratos
                     // Bajamos los compilers que ya no soy evaluador
                     let down = old_schemas_eval
                         .clone()
@@ -1888,6 +1894,7 @@ impl Subject {
                         .collect();
                     Self::down_compilers_schemas(ctx, down).await?;
 
+                    // issue#62 Ahora añadimos el binario de los nuevos contratos.
                     // Subimos los compilers que soy nuevo evaluador
                     let up = new_schemas_eval
                         .clone()
@@ -1909,6 +1916,7 @@ impl Subject {
                         .filter(|x| old_schemas_eval.contains_key(x.0))
                         .map(|x| (x.0.clone(), x.1.clone()))
                         .collect();
+
                     Self::compile_schemas(
                         ctx,
                         current,
@@ -2376,6 +2384,7 @@ impl Actor for Subject {
 
         if self.active {
             if self.governance_id.is_empty() {
+                // issue#62
                 self.build_childs_governance(
                     ctx,
                     our_key.clone(),
