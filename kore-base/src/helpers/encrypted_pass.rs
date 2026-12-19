@@ -19,7 +19,8 @@ pub struct EncryptedPass {
 impl EncryptedPass {
     /// Create a new `EncryptedPass`.
     pub fn new(pass: &str) -> Result<Self, Error> {
-        let mut password = EncryptedMem::new();
+        let mut password = EncryptedMem::new()
+            .map_err(|_| Error::Password("Cannot create encrypted memory".to_owned()))?;
 
         let derivator = if let Ok(derivator) = DIGEST_DERIVATOR.lock() {
             *derivator
@@ -65,9 +66,10 @@ impl EncryptedPass {
 /// Clone for `EncryptedPass`
 impl Clone for EncryptedPass {
     fn clone(&self) -> Self {
-        let mut new = EncryptedMem::new();
+        let mut new = EncryptedMem::new()
+            .expect("Can't create new encrypted mememory.");
         if let Some(value) = self.key() {
-            new.encrypt(&value).unwrap_or(&mut EncryptedMem::new());
+            new.encrypt(&value).expect("Can't encrypt the value in memory.");
         }
         Self { password: new }
     }

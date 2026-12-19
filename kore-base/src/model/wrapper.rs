@@ -248,12 +248,8 @@ mod tests {
             .to_value_wrapper()
             .unwrap();
         let bytes =
-            bincode::serde::encode_to_vec(value, bincode::config::standard())
-                .unwrap();
-        let wrapper = bincode::serde::decode_from_slice::<ValueWrapper, _>(
-            &bytes,
-            bincode::config::standard(),
-        );
-        wrapper.unwrap();
+            rmp_serde::to_vec(&value).unwrap();
+        let wrapper: ValueWrapper = rmp_serde::from_slice(&bytes).unwrap();
+        assert_eq!(wrapper.0, value.0);
     }
 }

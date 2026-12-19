@@ -826,7 +826,7 @@ mod tests {
         port: u64,
         boot_nodes: HashMap<PeerId, Vec<Multiaddr>>,
     ) -> (Swarm<Behaviour>, Multiaddr) {
-        let mut swarm = Swarm::new_ephemeral(|key_pair| {
+        let mut swarm = Swarm::new_ephemeral_tokio(|key_pair| {
             Behaviour::new(
                 PeerId::from_public_key(&key_pair.public()),
                 config,

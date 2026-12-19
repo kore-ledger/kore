@@ -3073,16 +3073,8 @@ mod tests {
         )
         .unwrap();
 
-        let bytes = bincode::serde::encode_to_vec(
-            subject_a.clone(),
-            bincode::config::standard(),
-        )
-        .unwrap();
-        let (subject_b, _) = bincode::serde::decode_from_slice::<Subject, _>(
-            &bytes,
-            bincode::config::standard(),
-        )
-        .unwrap();
+        let bytes = rmp_serde::to_vec(&subject_a).unwrap();
+        let subject_b: Subject = rmp_serde::from_slice(&bytes).unwrap();
         assert_eq!(subject_a.subject_id, subject_b.subject_id);
     }
 

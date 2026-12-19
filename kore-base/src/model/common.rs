@@ -101,7 +101,7 @@ pub fn take_random_signers(
 
     let random_signers: HashSet<KeyIdentifier> = signers
         .iter()
-        .choose_multiple(&mut rng, quantity)
+        .sample(&mut rng, quantity)
         .into_iter()
         .cloned()
         .collect();

@@ -154,7 +154,7 @@ fn new_swarm_with_timeout(
     ));
     let cfg = tell::Config::default().with_message_timeout(timeout);
 
-    let swarm = Swarm::new_ephemeral(|_| {
+    let swarm = Swarm::new_ephemeral_tokio(|_| {
         tell::Behaviour::<TestCodec>::new(protocols, cfg)
     });
     let peed_id = *swarm.local_peer_id();

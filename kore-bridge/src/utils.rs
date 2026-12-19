@@ -6,7 +6,7 @@ use identity::{
     },
 };
 use kore_base::error::Error;
-use pkcs8::{Document, EncryptedPrivateKeyInfo, PrivateKeyInfo, pkcs5};
+use pkcs8::{SecretDocument, EncryptedPrivateKeyInfoRef, PrivateKeyInfoRef, pkcs5};
 
 use getrandom::fill;
 use std::fs;
@@ -24,13 +24,14 @@ pub fn key_pair(config: &Config, password: &str) -> Result<KeyPair, Error> {
     let path = format!("{}/node_private.der", &config.keys_path);
     match fs::metadata(&path) {
         Ok(_) => {
-            let document = Document::read_der_file(path).map_err(|error| {
+            let document = SecretDocument::read_der_file(path)
+                .map_err(|error| {
                 Error::Bridge(format!(
                     "Error reading node private key: {}",
                     error
                 ))
             })?;
-            let enc_pk = EncryptedPrivateKeyInfo::try_from(document.as_bytes())
+            let enc_pk = EncryptedPrivateKeyInfoRef::try_from(document.as_bytes())
                 .map_err(|error| {
                     Error::Bridge(format!(
                         "Error reading node private key: {}",
@@ -70,13 +71,13 @@ pub fn key_pair(config: &Config, password: &str) -> Result<KeyPair, Error> {
             let der = key_pair.to_secret_der().map_err(|error| {
                 Error::Bridge(format!("Error getting secret der: {}", error))
             })?;
-            let pk =
-                PrivateKeyInfo::try_from(der.as_slice()).map_err(|error| {
+            let pki = PrivateKeyInfoRef::try_from(der.as_slice())
+                .map_err(|error|
                     Error::Bridge(format!(
                         "Error creating private key info: {}",
                         error
                     ))
-                })?;
+                )?;
             let mut salt = [0u8; 32];
             let mut iv = [0u8; 16];
             fill(&mut salt).map_err(|error| {
@@ -92,19 +93,19 @@ pub fn key_pair(config: &Config, password: &str) -> Result<KeyPair, Error> {
                 ))
             })?;
 
-            let params = pkcs5::pbes2::Parameters::pbkdf2_sha256_aes256cbc(
+            let params = pkcs5::pbes2::Parameters::generate_pbkdf2_sha256_aes256cbc(
                 PBKDF2_ITERATIONS,
                 &salt,
-                &iv,
+                iv,
             )
-            .map_err(|error| {
-                Error::Bridge(format!(
-                    "Error creating pkcs5 parameters: {}",
-                    error
-                ))
-            })?;
+                .map_err(|error| {
+                    Error::Bridge(format!(
+                        "Error creating pkcs5 parameters: {}",
+                        error
+                    ))
+                })?;
             let enc_pk =
-                pk.encrypt_with_params(params, password).map_err(|_| {
+                pki.encrypt_with_params(params, password).map_err(|_| {
                     Error::Bridge("Error encrypting private key".to_owned())
                 })?;
             enc_pk.write_der_file(path).map_err(|error| {

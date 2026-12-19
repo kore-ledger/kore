@@ -79,6 +79,7 @@ impl KeyPair {
                     })?,
                 )))
             }
+            //_ => Err(Error::KeyPair("Unsupported key derivator".to_owned()))?,
         }
     }
 
@@ -147,7 +148,9 @@ impl<P> BaseKeyPair<P> {
 
     /// Encrypt secret key into encrypted memory.
     fn encrypt_secret_bytes(&mut self, secret_key: &[u8]) -> Result<(), Error> {
-        let encr = self.secret_key.get_or_insert(EncryptedMem::new());
+        let encrypted_mem = EncryptedMem::new()
+            .map_err(|_| Error::KeyPair("cannot create encrypted memory".to_owned()))?;
+        let encr = self.secret_key.get_or_insert(encrypted_mem);
         encr.encrypt(&secret_key.to_vec()).map_err(|_| {
             Error::KeyPair("cannot encrypt the secret in memory".to_owned())
         })?;

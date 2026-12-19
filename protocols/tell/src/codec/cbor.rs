@@ -82,9 +82,6 @@ fn decode_into_io_error(
     err: cbor4ii::serde::DecodeError<Infallible>,
 ) -> io::Error {
     match err {
-        cbor4ii::serde::DecodeError::Core(DecodeError::Read(e)) => {
-            io::Error::other(e.to_string())
-        }
         cbor4ii::serde::DecodeError::Core(
             e @ DecodeError::Unsupported { .. },
         ) => io::Error::new(io::ErrorKind::Unsupported, e),
