@@ -54,7 +54,7 @@ impl Querys for SqliteLocal {
                 conn.query_row(sql, params![subject_id], |row| {
                     Ok(SignaturesDB {
                         subject_id: row.get(0)?,
-                        sn: row.get(1)?,
+                        sn: row.get::<_, i64>(1)? as u64,
                         signatures_eval: row.get(2)?,
                         signatures_appr: row.get(3)?,
                         signatures_vali: row.get(4)?,
@@ -107,13 +107,13 @@ impl Querys for SqliteLocal {
                         description: row.get(1)?,
                         subject_id: row.get(2)?,
                         governance_id: row.get(3)?,
-                        genesis_gov_version: row.get(4)?,
+                        genesis_gov_version: row.get::<_, i64>(4)? as u64,
                         namespace: row.get(5)?,
                         schema_id: row.get(6)?,
                         owner: row.get(7)?,
                         creator: row.get(8)?,
                         active: row.get(9)?,
-                        sn: row.get(10)?,
+                        sn: row.get::<_, i64>(10)? as u64,
                         properties: row.get(11)?,
                         new_owner: row.get(12)?,
                     })
@@ -173,6 +173,7 @@ impl Querys for SqliteLocal {
         if let Ok(conn) = self.conn.lock() {
             let total: u64 = conn
                 .query_row(sql, params![subject_id_cloned], |row| row.get(0))
+                .map(|value: i64| value as u64)
                 .map_err(|e| Error::ExtDB(e.to_string()))?;
 
             if total == 0 {
@@ -213,10 +214,15 @@ impl Querys for SqliteLocal {
                 .prepare(&sql)
                 .map_err(|e| Error::ExtDB(e.to_string()))?;
 
+            let quantity = i64::try_from(quantity)
+                .map_err(|_| Error::ExtDB("Quantity is too large".to_owned()))?;
+            let offset = i64::try_from(offset)
+                .map_err(|_| Error::ExtDB("Offset is too large".to_owned()))?;
+
             let events = stmt.query_map(params![subject_id, quantity, offset], |row| {
                     Ok(EventDB {
                         subject_id: row.get(0)?,
-                        sn: row.get(1)?,
+                        sn: row.get::<_, i64>(1)? as u64,
                         patch: row.get(2)?,
                         error: row.get(3)?,
                         event_req: row.get(4)?,
@@ -258,6 +264,9 @@ impl Querys for SqliteLocal {
         sn: u64,
     ) -> Result<EventInfo, Error> {
         let subject_id = subject_id.to_owned();
+        let sn = i64::try_from(sn).map_err(|_| {
+            Error::ExtDB("sn value does not fit into SQLite INTEGER".to_owned())
+        })?;
 
         let event = {
             if let Ok(conn) = self.conn.lock() {
@@ -267,7 +276,7 @@ impl Querys for SqliteLocal {
                 conn.query_row(sql, params![subject_id, sn], |row| {
                     Ok(EventDB {
                         subject_id: row.get(0)?,
-                        sn: row.get(1)?,
+                        sn: row.get::<_, i64>(1)? as u64,
                         patch: row.get(2)?,
                         error: row.get(3)?,
                         event_req: row.get(4)?,
@@ -341,6 +350,12 @@ impl Querys for SqliteLocal {
                 sucess_condition, order
             );
 
+            let quantity = if quantity > i64::MAX as u64 {
+                i64::MAX
+            } else {
+                quantity as i64
+            };
+
             let mut stmt = conn
                 .prepare(&sql)
                 .map_err(|e| Error::ExtDB(e.to_string()))?;
@@ -348,7 +363,7 @@ impl Querys for SqliteLocal {
             stmt.query_map(params![subject_id, quantity], |row| {
                 Ok(EventDB {
                     subject_id: row.get(0)?,
-                    sn: row.get(1)?,
+                    sn: row.get::<_, i64>(1)? as u64,
                     patch: row.get(2)?,
                     error: row.get(3)?,
                     event_req: row.get(4)?,
@@ -389,7 +404,7 @@ impl Querys for SqliteLocal {
             conn.query_row(sql, params![request_id], |row| {
                 Ok(RequestInfo {
                     status: row.get(0)?,
-                    version: row.get(1)?,
+                    version: row.get::<_, i64>(1)? as u64,
                     error: row.get(2)?,
                 })
             })
@@ -845,7 +860,20 @@ impl Subscriber<ValiDataEvent> for SqliteLocal {
 #[async_trait]
 impl Subscriber<LedgerEventEvent> for SqliteLocal {
     async fn notify(&self, event: LedgerEventEvent) {
-        let sn = event.event.content.sn;
+        let Ok(sn) = i64::try_from(event.event.content.sn) else {
+            let e = Error::ExtDB(
+                "Can not convert sn from u64 to i64".to_owned(),
+            );
+            error!(TARGET_SQLITE, "Subscriber<LedgerEventEvent>: {}", e);
+            if let Err(e) = self.manager.tell(DBManagerMessage::Error(e)).await
+            {
+                error!(
+                    TARGET_SQLITE,
+                    "Can no send message to DBManager actor: {}", e
+                );
+            }
+            return;
+        };
         let subject_id = event.event.content.subject_id.to_string();
 
         let sig_eval = if let Some(sig_eval) = event.event.content.evaluators {
@@ -955,7 +983,20 @@ impl Subscriber<LedgerEventEvent> for SqliteLocal {
 impl Subscriber<Signed<Ledger>> for SqliteLocal {
     async fn notify(&self, event: Signed<Ledger>) {
         let subject_id = event.content.subject_id.to_string();
-        let sn = event.content.sn;
+        let Ok(sn) = i64::try_from(event.content.sn) else {
+            let e = Error::ExtDB(
+                "Can not convert sn from u64 to i64".to_owned(),
+            );
+            error!(TARGET_SQLITE, "Subscriber<Signed<Ledger>>: {}", e);
+            if let Err(e) = self.manager.tell(DBManagerMessage::Error(e)).await
+            {
+                error!(
+                    TARGET_SQLITE,
+                    "Can no send message to DBManager actor: {}", e
+                );
+            }
+            return;
+        };
         let succes;
         let Ok(event_req) =
             serde_json::to_string(&json!(event.content.event_request.content))
@@ -1053,13 +1094,41 @@ impl Subscriber<SinkDataEvent> for SqliteLocal {
         let description = metadata.description;
         let subject_id = metadata.subject_id.to_string();
         let governance_id = metadata.governance_id.to_string();
-        let genesis_gov_version = metadata.genesis_gov_version;
+        let Ok(genesis_gov_version) =
+            i64::try_from(metadata.genesis_gov_version)
+        else {
+            let e = Error::ExtDB(
+                "genesis_gov_version is too large for SQLite INTEGER"
+                    .to_owned(),
+            );
+            error!(TARGET_SQLITE, "Subscriber<SinkDataEvent>: {}", e);
+            if let Err(e) = self.manager.tell(DBManagerMessage::Error(e)).await
+            {
+                error!(
+                    TARGET_SQLITE,
+                    "Can no send message to DBManager actor: {}", e
+                );
+            }
+            return;
+        };
         let namespace = metadata.namespace.to_string();
         let schema_id = metadata.schema_id;
         let owner = metadata.owner.to_string();
         let creator = metadata.creator.to_string();
         let active = metadata.active.to_string();
-        let sn = metadata.sn;
+        let Ok(sn) = i64::try_from(metadata.sn) else {
+            let e =
+                Error::ExtDB("sn is too large for SQLite INTEGER".to_owned());
+            error!(TARGET_SQLITE, "Subscriber<SinkDataEvent>: {}", e);
+            if let Err(e) = self.manager.tell(DBManagerMessage::Error(e)).await
+            {
+                error!(
+                    TARGET_SQLITE,
+                    "Can no send message to DBManager actor: {}", e
+                );
+            }
+            return;
+        };
         let properties = metadata.properties.0.to_string();
         let new_owner =
             metadata.new_owner.map(|new_owner| new_owner.to_string());

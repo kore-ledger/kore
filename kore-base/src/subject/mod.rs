@@ -751,6 +751,7 @@ impl Subject {
         Ok(())
     }
 
+    // issue#62
     async fn up_compilers_schemas(
         ctx: &mut ActorContext<Subject>,
         schemas: BTreeMap<String, Schema>,
@@ -845,6 +846,7 @@ impl Subject {
         Ok(())
     }
 
+    // issue#62
     async fn compile_schemas(
         ctx: &mut ActorContext<Subject>,
         schemas: HashMap<String, Schema>,
@@ -2155,6 +2157,7 @@ impl Subject {
         }
     }
 
+    // issue#62
     async fn create_compilers(
         ctx: &mut ActorContext<Subject>,
         compilers: &[String],

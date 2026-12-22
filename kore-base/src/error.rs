@@ -62,4 +62,7 @@ pub enum Error {
     /// Bridge error.
     #[error("Subject error: {0}")]
     Bridge(String),
+    /// Download error.
+    #[error("Contract error: {0}")]
+    Contract(String),
 }
