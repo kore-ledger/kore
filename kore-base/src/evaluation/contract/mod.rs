@@ -6,8 +6,10 @@ use crate::Error;
 use crate::model::common::generate_linker;
 use crate::model::{ValueWrapper, common::MemoryManager};
 
+use rush::{Actor, Handler, ActorContext, ActorPath, Message, Event, Response, ActorError};
+
 use wasmtime::{
-    Engine, Config, Module, ExternType, Store,
+    Config, Engine, ExternType, Module, Store, Val,
 };
 
 use reqwest::Url;
@@ -33,6 +35,7 @@ impl ContractBuilder {
         let file_name = parsed_url
             .path_segments()
             .and_then(|segments| segments.last())
+            
             .ok_or_else(|| Error::Contract("invalid URL path".to_string()))?;
 
         Ok(Self { url: url.to_owned(), file_path: PathBuf::from(contracts_dir).join(file_name) })
@@ -42,7 +45,19 @@ impl ContractBuilder {
         &self.file_path
     }
 
-    async fn download(&self) -> Result<(), Error> {
+    async fn build_contract(&mut self, init_value: ValueWrapper ) -> Result<(), Error> {
+        self.download().await?;
+        let precompiled = self.check_wasm(init_value).await?;
+        let new_path = self.file_path.with_extension("cwasm");
+        self.file_path = new_path;
+        let mut file = File::create(&self.file_path).await
+            .map_err(|e| Error::Contract(format!("create file {}", e)))?;
+        file.write_all(&precompiled).await
+            .map_err(|e| Error::Contract(format!("write chunk {}", e)))?;
+        Ok(())
+    }
+
+    async fn download(&mut self) -> Result<(), Error> {
         debug!("Downloading contract from URL: {}", &self.url);
         let mut response = reqwest::get(&self.url).await
             .map_err(|e| Error::Contract(format!("request error {}", e)))?;
@@ -67,7 +82,8 @@ impl ContractBuilder {
         &self, 
         init_value: ValueWrapper
     ) -> Result<Vec<u8>, Error> {
-
+        // Precompilation and verifying wasm module
+        debug!("Precompilation and verifying module {}", self.contract_path().display());
         let contract = tokio::fs::read(&self.file_path).await
             .map_err(|e| {
                 error!("read contract file {}", e); 
@@ -222,6 +238,13 @@ impl ContractBuilder {
     }
 }
 
+#[derive(Clone)] 
+pub struct ContractBuild {
+    pub init_value: ValueWrapper,
+}
+
+impl Message for ContractBuild {}
+
 #[derive(
     Serialize, Deserialize, BorshSerialize, BorshDeserialize, Debug, Clone,
 )]
@@ -230,6 +253,30 @@ pub struct ContractResult {
     pub error: String,
 }
 
+impl Response for ContractResult {}
+
+impl Event for ContractResult {}
+
+#[async_trait::async_trait]
+impl Actor for ContractBuilder {
+    type Message = ContractBuild;
+    type Response = ContractResult;
+    type Event = ContractResult;
+}
+
+#[async_trait::async_trait]
+impl Handler<ContractBuilder> for ContractBuilder {
+
+    async fn handle_message(
+        &mut self,
+        _sender: ActorPath,
+        msg: ContractBuild,
+        _ctx: &mut ActorContext<ContractBuilder>,
+    ) -> Result<ContractResult, ActorError> {
+        todo!()
+    }
+
+}
 
 #[cfg(test)]
 mod tests {
@@ -241,7 +288,7 @@ mod tests {
     async fn test_download() {
 
         let path = tempfile::tempdir().unwrap();
-        let builder = ContractBuilder::new(
+        let mut builder = ContractBuilder::new(
             "https://www.rust-lang.org/logos/rust-logo-512x512.png", 
             path.path().to_str().unwrap()
         ).unwrap();
@@ -253,7 +300,7 @@ mod tests {
     #[tokio::test]
     async fn test_download_failure() {
         let path = tempfile::tempdir().unwrap();
-        let builder = ContractBuilder::new(
+        let mut builder = ContractBuilder::new(
             "https://www.rust-lang.org/non-existent-file.png", 
             path.path().to_str().unwrap()
         ).unwrap();
@@ -278,5 +325,8 @@ mod tests {
         let result = contract_builder.check_wasm(init_value).await;
 
         assert!(result.is_ok());
+
+        let bytes = result.unwrap();
+        println!("{}", bytes.len() / 1024)
     }
 }
